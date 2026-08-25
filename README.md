@@ -68,6 +68,57 @@ aha pnr apps/camera_pipeline_2x2 --width 32 --height 16
 aha test apps/camera_pipeline_2x2
 ```
 
+### Grail Mapper
+
+`aha pnr` keeps Archipelago as its default mapper. Select Grail explicitly;
+the Julia project defaults to AHA's pinned `grail` submodule:
+
+Initialize that exact project once after cloning:
+
+```Bash
+git submodule update --init grail
+/path/to/julia --project=grail -e 'using Pkg; Pkg.instantiate()'
+```
+
+Then run the normal AHA command:
+
+```Bash
+aha pnr apps/pointwise \
+  --mapper grail \
+  --grail-julia /path/to/julia
+```
+
+Use `--grail-project /path/to/Grail.jl` only to test a deliberate local Grail
+checkout instead of the pinned dependency.
+
+The Grail path constructs the normal live `Garnet` object, exports that exact
+pre-PNR fabric through `GarnetDesign.write_fabric`, and invokes the checked-in
+Julia driver. The driver calls `import_coreir_dfg`, `load_fabric`, `map_cgra`,
+`emit_mapping`, and `write_mapping`. Static Garnet has one configuration
+context, so the driver accepts only a verified II-1 mapping. Garnet then
+strictly lowers the `cgra-mapping/1` package and writes the usual `.bs`,
+`.bs.json`, and `design.place` collateral consumed by `aha test` and the
+GLB/SoC flow. Mapping, schema, fingerprint, or native-lowering errors propagate
+without falling back to Archipelago.
+
+`--end-to-end` is rejected on this path because Grail lowering does not emit
+the legacy whole-fabric zero-configuration preamble.
+
+
+The app's `bin` directory retains `design.grail.fabric.json` and
+`design.grail.mapping.json`. Before mapping, AHA captures each CoreIR
+Mem/Pond instance's explicit `*_data_starting_addr[0]` values and optional
+variable-length `init` contents. The mandatory `node` on every mapping decision
+associates those retained logical facts with the selected fabric instance while
+AHA rejects conflicting physical ownership. Deployment remains keyed by logical
+node for Garnet lowering. In dense ready-valid mode, the same node-keyed
+deployment gives every mapped I/O endpoint `ready_valid_mode=1`.
+
+There is no Grail-specific deployment file or address fallback. Runtime host
+buffers continue through the existing AHA application path. Garnet never
+reopens `design_top.json`, infers starts from old placement/configuration
+files, or reconstructs SRAM contents from a packed bitstream.
+
 
 # Managing Grouped Dependency Updates
 
