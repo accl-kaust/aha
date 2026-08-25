@@ -1,4 +1,5 @@
 import argparse
+import importlib
 import logging
 import os
 from pathlib import Path
@@ -40,7 +41,8 @@ def main():
     # Automatically create a command named after each submodule in our
     # `aha.util` module
     for _, modname, _ in pkgutil.iter_modules(aha.util.__path__):
-        add_subparser = getattr(getattr(aha.util, modname), "add_subparser", None)
+        module = importlib.import_module(f"aha.util.{modname}")
+        add_subparser = getattr(module, "add_subparser", None)
         if add_subparser is not None:
             add_subparser(subparser)
 
