@@ -3,6 +3,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -84,6 +85,9 @@ class GrailFlowTests(unittest.TestCase):
                 *common,
             ],
         )
+        with self.assertRaisesRegex(ValueError, "--end-to-end"):
+            build_pnr_command(grail, common, ["--end-to-end"])
+
 
 
 
@@ -113,9 +117,12 @@ class GrailFlowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             design_top = Path(directory) / "design_top.json"
             memory_config = {
+                "mode": "UB",
+                "chain_en": 0,
+                "chain_idx": 0,
                 "in2agg_0": {"write_data_starting_addr": [4]},
-                "tb2out_0": {"read_data_starting_addr": [12]},
-                "agg2sram_0": {"mux_write_data_starting_addr": [16]},
+                "sram2tb": {"read_data_starting_addr": [12]},
+                "agg2sram": {"mux_write_data_starting_addr": [16]},
             }
             pond_config = {
                 "in2regfile": {"write_data_starting_addr": [5]},
@@ -167,7 +174,7 @@ class GrailFlowTests(unittest.TestCase):
             self.assertEqual(capture_source_deployment(design_top), {
                 "mem_a": {
                     "in2agg_0_write_start": 4,
-                    "tb2out_0_read_start": 12,
+                    "sram2tb_0_read_start": 12,
                     "agg2sram_0_mux_write_start": 16,
                     "init": [1, 2, 65535],
                 },
@@ -198,9 +205,16 @@ class GrailFlowTests(unittest.TestCase):
             "mem_b": {"in2agg_0_write_start": 40},
         }
         self.assertEqual(assemble_deployment(mapping, fabric, source), {
-            "core.x1.y1.main": {"in2agg_0_write_start": 4},
-            "core.x2.y1.main": {"in2agg_0_write_start": 40},
+            "mem_a": {"in2agg_0_write_start": 4},
+            "mem_b": {"in2agg_0_write_start": 40},
         })
+        conflicting = FakeMappingPackage(decisions=(
+            SimpleNamespace(node="mem_a", instance="core.x1.y1.main"),
+            SimpleNamespace(node="mem_b", instance="core.x1.y1.main"),
+        ))
+        with self.assertRaisesRegex(ValueError, "assigned to both"):
+            assemble_deployment(conflicting, fabric, source)
+
 
     def test_live_design_is_captured_before_mapping_and_native_output_is_handed_off(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -268,9 +282,17 @@ class GrailFlowTests(unittest.TestCase):
                     "init": [1, 2, 65535],
                 }
             }
-            mapping = FakeMappingPackage(decisions=(
-                SimpleNamespace(node="mem_a", instance="core.x2.y3.main"),
-            ))
+            mapping = FakeMappingPackage(
+                io=(SimpleNamespace(
+                    node="input_node",
+                    instance="io.x0.y0.input",
+                    direction="input",
+                    time=0,
+                ),),
+                decisions=(
+                    SimpleNamespace(node="mem_a", instance="core.x2.y3.main"),
+                ),
+            )
             seen = {}
 
             class Bridge:
@@ -282,10 +304,22 @@ class GrailFlowTests(unittest.TestCase):
 
                 def fabric_document(self):
                     return {
-                        "instances": [{
-                            "id": "core.x2.y3.main",
-                            "attrs": {"native_kind": "memory"},
-                        }]
+                        "instances": [
+                            {
+                                "id": "core.x2.y3.main",
+                                "attrs": {"native_kind": "memory"},
+                            },
+                            {
+                                "id": "io.x0.y0.input",
+                                "attrs": {
+                                    "native_kind": "io",
+                                    "native_width": 16,
+                                    "x": 0,
+                                    "y": 0,
+                                    "direction": "input",
+                                },
+                            },
+                        ]
                     }
 
                 def lower_mapping(self, mapping, *, deployment, compress):
@@ -295,20 +329,22 @@ class GrailFlowTests(unittest.TestCase):
                 def write_bitstream(self, path, native, glb_tile_mem_size):
                     pass
 
-            run_grail_flow(
-                self._garnet(),
-                args,
-                julia="julia",
-                project=root / "Grail.jl",
-                driver=root / "grail_map.jl",
-                bridge_cls=Bridge,
-                command_runner=lambda command: None,
-                mapping_reader=lambda path: mapping,
-                source_deployment_reader=lambda path: source,
-                total_cycle_reader=lambda path: 1,
-            )
+            with patch.dict("os.environ", {"DENSE_READY_VALID": "1"}):
+                run_grail_flow(
+                    self._garnet({"glb2io_16_X00_Y00"}),
+                    args,
+                    julia="julia",
+                    project=root / "Grail.jl",
+                    driver=root / "grail_map.jl",
+                    bridge_cls=Bridge,
+                    command_runner=lambda command: None,
+                    mapping_reader=lambda path: mapping,
+                    source_deployment_reader=lambda path: source,
+                    total_cycle_reader=lambda path: 1,
+                )
             self.assertEqual(seen["deployment"], {
-                "core.x2.y3.main": source["mem_a"],
+                "mem_a": source["mem_a"],
+                "input_node": {"ready_valid_mode": 1},
             })
 
     def test_mapper_failure_propagates_without_native_lowering(self):

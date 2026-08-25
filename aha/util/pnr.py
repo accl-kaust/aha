@@ -144,6 +144,8 @@ def build_pnr_command(args, map_args, extra_args):
         return [sys.executable, "garnet.py", *map_args, *extra_args]
     if "--daemon" in extra_args:
         raise ValueError("--daemon is unavailable with --mapper grail")
+    if "--end-to-end" in extra_args:
+        raise ValueError("--end-to-end is unavailable with --mapper grail")
     grail_project = (
         args.aha_dir / "grail"
         if args.grail_project is None

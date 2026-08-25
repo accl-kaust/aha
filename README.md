@@ -101,13 +101,18 @@ strictly lowers the `cgra-mapping/1` package and writes the usual `.bs`,
 GLB/SoC flow. Mapping, schema, fingerprint, or native-lowering errors propagate
 without falling back to Archipelago.
 
+`--end-to-end` is rejected on this path because Grail lowering does not emit
+the legacy whole-fabric zero-configuration preamble.
+
+
 The app's `bin` directory retains `design.grail.fabric.json` and
 `design.grail.mapping.json`. Before mapping, AHA captures each CoreIR
 Mem/Pond instance's explicit `*_data_starting_addr[0]` values and optional
 variable-length `init` contents. The mandatory `node` on every mapping decision
-associates those retained logical facts with the mapped fabric instance; AHA
-then passes the assembled physical-instance deployment directly to
-`GarnetDesign.lower_mapping`.
+associates those retained logical facts with the selected fabric instance while
+AHA rejects conflicting physical ownership. Deployment remains keyed by logical
+node for Garnet lowering. In dense ready-valid mode, the same node-keyed
+deployment gives every mapped I/O endpoint `ready_valid_mode=1`.
 
 There is no Grail-specific deployment file or address fallback. Runtime host
 buffers continue through the existing AHA application path. Garnet never

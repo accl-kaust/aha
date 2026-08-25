@@ -136,10 +136,10 @@ metadata.
 Application-independent facts stay in the fabric and mapping documents.
 Before mapping, AHA retains the CoreIR controller starts and optional SRAM
 initialization. Each strict mapping decision carries its logical `node`, so AHA
-can associate those source facts with the selected physical fabric instance
-without signature matching or a second fabric model. Garnet receives that
-assembled deployment directly and never infers it from old placement files or
-a packed bitstream.
+can associate those source facts with the selected physical fabric instance,
+reject conflicting physical ownership, and pass Garnet a logical-node-keyed
+deployment without signature matching or a second fabric model. Garnet never
+infers deployment from old placement files or a packed bitstream.
 
 ## Back End
 

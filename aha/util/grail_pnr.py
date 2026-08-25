@@ -44,6 +44,8 @@ def main(argv=None):
         raise ValueError("the Grail mapper is a one-shot pre-PNR flow and does not accept --daemon")
     if args.pipeline_pnr:
         raise ValueError("--pipeline-pnr belongs to Archipelago and is invalid with the Grail mapper")
+    if args.end_to_end:
+        raise ValueError("--end-to-end is unavailable with the Grail mapper")
     if not all((args.app, args.input, args.output, args.gold)):
         raise ValueError("Grail mapping requires input app, input data, output bitstream, and gold data")
 

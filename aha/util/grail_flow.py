@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -38,9 +39,13 @@ def _controller_deployment(config, *, pond, node):
             deployment["init"] = values
             continue
         if not isinstance(values, dict):
-            raise ValueError(f"CoreIR controller {node!r} has malformed config entry")
+            continue
+        if not any(source_name in values for source_name in _START_FIELDS):
+            continue
         normalized = controller
-        if pond and re.search(r"_\d+$", normalized) is None:
+        if (
+            pond or controller in ("agg2sram", "sram2tb")
+        ) and re.search(r"_\d+$", normalized) is None:
             normalized += "_0"
         for source_name, deployment_name in _START_FIELDS.items():
             if source_name not in values:
@@ -150,8 +155,8 @@ def capture_source_deployment(path):
     return captured
 
 
-def assemble_deployment(mapping, fabric, source):
-    """Associate retained logical controller facts with mapped fabric instances."""
+def assemble_deployment(mapping, fabric, source, *, ready_valid=False):
+    """Associate retained logical facts with mapped fabric ownership."""
     raw_instances = fabric.get("instances")
     if not isinstance(raw_instances, list):
         raise ValueError("Garnet fabric instances must be an array")
@@ -190,11 +195,34 @@ def assemble_deployment(mapping, fabric, source):
             )
         owners[decision.instance] = decision.node
         mapped_nodes.add(decision.node)
-        deployment[decision.instance] = dict(source[decision.node])
+        deployment[decision.node] = dict(source[decision.node])
 
     missing = sorted(set(source) - mapped_nodes)
     if missing:
         raise ValueError(f"CoreIR controllers were not mapped to Garnet: {missing}")
+
+    if ready_valid:
+        for io in mapping.io:
+            instance = instances.get(io.instance)
+            if instance is None:
+                raise ValueError(f"mapping I/O names unknown fabric instance {io.instance!r}")
+            attrs = instance.get("attrs")
+            if not isinstance(attrs, dict) or attrs.get("native_kind") != "io":
+                raise ValueError(f"mapping I/O instance {io.instance!r} is not a fabric I/O endpoint")
+            if not isinstance(io.node, str) or not io.node:
+                raise ValueError("mapping I/O requires a stable logical node ID")
+            previous = owners.get(io.instance)
+            if previous is not None and previous != io.node:
+                raise ValueError(
+                    f"fabric I/O {io.instance!r} is assigned to both "
+                    f"{previous!r} and {io.node!r}"
+                )
+            if io.node in deployment:
+                raise ValueError(
+                    f"logical node {io.node!r} is deployed as both controller and I/O"
+                )
+            owners[io.instance] = io.node
+            deployment[io.node] = {"ready_valid_mode": 1}
     return deployment
 
 
@@ -356,7 +384,12 @@ def run_grail_flow(
     command_runner(_grail_command(julia, project, driver, args.app, fabric_path, mapping_path))
 
     mapping = mapping_reader(mapping_path)
-    deployment = assemble_deployment(mapping, fabric, source_deployment)
+    deployment = assemble_deployment(
+        mapping,
+        fabric,
+        source_deployment,
+        ready_valid=os.environ.get("DENSE_READY_VALID") == "1",
+    )
     native = design.lower_mapping(mapping, deployment=deployment, compress=True)
     design.write_bitstream(args.output, native, args.glb_tile_mem_size)
     write_aha_collateral(
