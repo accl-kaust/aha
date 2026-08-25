@@ -30,7 +30,7 @@ def add_subparser(subparser):
     parser.add_argument(
         "--grail-project",
         type=Path,
-        help="Grail.jl project directory; required by --mapper grail",
+        help="Grail.jl project directory; defaults to the pinned grail submodule",
     )
     parser.set_defaults(dispatch=dispatch)
 
@@ -144,15 +144,18 @@ def build_pnr_command(args, map_args, extra_args):
         return [sys.executable, "garnet.py", *map_args, *extra_args]
     if "--daemon" in extra_args:
         raise ValueError("--daemon is unavailable with --mapper grail")
-    if args.grail_project is None:
-        raise ValueError("--grail-project is required with --mapper grail")
+    grail_project = (
+        args.aha_dir / "grail"
+        if args.grail_project is None
+        else Path(args.grail_project).resolve()
+    )
     command = [
         sys.executable,
         str(args.aha_dir / "aha/util/grail_pnr.py"),
         "--julia",
         str(args.grail_julia),
         "--project",
-        str(Path(args.grail_project).resolve()),
+        str(grail_project),
         "--driver",
         str(args.aha_dir / "aha/util/grail_map.jl"),
     ]

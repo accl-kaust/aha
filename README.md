@@ -70,15 +70,26 @@ aha test apps/camera_pipeline_2x2
 
 ### Grail Mapper
 
-`aha pnr` keeps Archipelago as its default mapper. Select Grail explicitly and
-provide the Julia executable plus checked-out Grail project:
+`aha pnr` keeps Archipelago as its default mapper. Select Grail explicitly;
+the Julia project defaults to AHA's pinned `grail` submodule:
+
+Initialize that exact project once after cloning:
+
+```Bash
+git submodule update --init grail
+/path/to/julia --project=grail -e 'using Pkg; Pkg.instantiate()'
+```
+
+Then run the normal AHA command:
 
 ```Bash
 aha pnr apps/pointwise \
   --mapper grail \
-  --grail-julia /path/to/julia \
-  --grail-project /path/to/Grail.jl
+  --grail-julia /path/to/julia
 ```
+
+Use `--grail-project /path/to/Grail.jl` only to test a deliberate local Grail
+checkout instead of the pinned dependency.
 
 The Grail path constructs the normal live `Garnet` object, exports that exact
 pre-PNR fabric through `GarnetDesign.write_fabric`, and invokes the checked-in

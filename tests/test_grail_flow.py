@@ -68,6 +68,23 @@ class GrailFlowTests(unittest.TestCase):
                 *common,
             ],
         )
+        grail.grail_project = None
+        self.assertEqual(
+            build_pnr_command(grail, common, []),
+            [
+                sys.executable,
+                "/aha/aha/util/grail_pnr.py",
+                "--julia",
+                "/opt/julia/bin/julia",
+                "--project",
+                "/aha/grail",
+                "--driver",
+                "/aha/aha/util/grail_map.jl",
+                "--",
+                *common,
+            ],
+        )
+
 
 
     def test_pointwise_application_keeps_existing_collateral_paths(self):
