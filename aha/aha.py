@@ -39,10 +39,10 @@ def main():
 
     # Automatically create a command named after each submodule in our
     # `aha.util` module
-    for importer, modname, ispkg in pkgutil.iter_modules(aha.util.__path__):
-        if modname == 'regress_util': continue  # Skip helper modules!
-        if modname == 'regress_info': continue  # Skip helper modules!
-        getattr(aha.util, modname).add_subparser(subparser)
+    for _, modname, _ in pkgutil.iter_modules(aha.util.__path__):
+        add_subparser = getattr(getattr(aha.util, modname), "add_subparser", None)
+        if add_subparser is not None:
+            add_subparser(subparser)
 
     args, extra_args = parser.parse_known_args()
 

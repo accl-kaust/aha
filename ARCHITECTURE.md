@@ -122,6 +122,25 @@ Because of this, we use submodules for all the tools in our system.
     test? In this case it needs to probably point to a folder on their
     filesystem instead of the submodule.
 
+### Application Mapping Boundary
+
+`aha pnr` owns mapper selection. The default Archipelago path remains
+unchanged. The Grail path constructs the same live Garnet target that will
+encode the result, captures its `cgra-fabric/1` document before PNR, maps the
+application through Grail's public CoreIR/fabric APIs, and returns a strict
+`cgra-mapping/1` package to that target. Garnet alone discovers fabric
+resources and packs native configuration writes; AHA only orchestrates the
+boundary and assembles the existing bitstream, I/O placement, and simulation
+metadata.
+
+Application-independent facts stay in the fabric and mapping documents.
+Before mapping, AHA retains the CoreIR controller starts and optional SRAM
+initialization. Each strict mapping decision carries its logical `node`, so AHA
+can associate those source facts with the selected physical fabric instance
+without signature matching or a second fabric model. Garnet receives that
+assembled deployment directly and never infers it from old placement files or
+a packed bitstream.
+
 ## Back End
 
 The back end of the system is largely

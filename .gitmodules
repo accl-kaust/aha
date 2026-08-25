@@ -8,8 +8,8 @@
     branch = master
 [submodule "garnet"]
     path = garnet
-    url = https://github.com/stanfordaha/garnet
-    branch = master
+    url = https://github.com/accl-kaust/garnet
+    branch = grail-architecture-backend
 [submodule "Halide-to-Hardware"]
     path = Halide-to-Hardware
 	url = https://github.com/stanfordaha/Halide-to-Hardware.git

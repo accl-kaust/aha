@@ -68,6 +68,41 @@ aha pnr apps/camera_pipeline_2x2 --width 32 --height 16
 aha test apps/camera_pipeline_2x2
 ```
 
+### Grail Mapper
+
+`aha pnr` keeps Archipelago as its default mapper. Select Grail explicitly and
+provide the Julia executable plus checked-out Grail project:
+
+```Bash
+aha pnr apps/pointwise \
+  --mapper grail \
+  --grail-julia /path/to/julia \
+  --grail-project /path/to/Grail.jl
+```
+
+The Grail path constructs the normal live `Garnet` object, exports that exact
+pre-PNR fabric through `GarnetDesign.write_fabric`, and invokes the checked-in
+Julia driver. The driver calls `import_coreir_dfg`, `load_fabric`, `map_cgra`,
+`emit_mapping`, and `write_mapping`. Static Garnet has one configuration
+context, so the driver accepts only a verified II-1 mapping. Garnet then
+strictly lowers the `cgra-mapping/1` package and writes the usual `.bs`,
+`.bs.json`, and `design.place` collateral consumed by `aha test` and the
+GLB/SoC flow. Mapping, schema, fingerprint, or native-lowering errors propagate
+without falling back to Archipelago.
+
+The app's `bin` directory retains `design.grail.fabric.json` and
+`design.grail.mapping.json`. Before mapping, AHA captures each CoreIR
+Mem/Pond instance's explicit `*_data_starting_addr[0]` values and optional
+variable-length `init` contents. The mandatory `node` on every mapping decision
+associates those retained logical facts with the mapped fabric instance; AHA
+then passes the assembled physical-instance deployment directly to
+`GarnetDesign.lower_mapping`.
+
+There is no Grail-specific deployment file or address fallback. Runtime host
+buffers continue through the existing AHA application path. Garnet never
+reopens `design_top.json`, infers starts from old placement/configuration
+files, or reconstructs SRAM contents from a packed bitstream.
+
 
 # Managing Grouped Dependency Updates
 
